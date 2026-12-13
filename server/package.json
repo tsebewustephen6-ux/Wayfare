@@ -1,0 +1,20 @@
+{
+  "name": "car-rental-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "server": "node --watch server.js",
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "mongoose": "^8.20.0",
+    "jsonwebtoken": "^9.0.2",
+    "bcrypt": "^6.0.0",
+    "dotenv": "^17.2.0",
+    "cors": "^2.8.5",
+    "multer": "^2.1.1",
+    "imagekit": "^6.0.0"
+  }
+}
