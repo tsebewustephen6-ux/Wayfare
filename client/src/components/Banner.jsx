@@ -1,12 +1,13 @@
-import { motion } from 'motion/react'
-import { assets } from '../assets/assets'
-import { reveal } from './Title'
+import { useAppContext } from '../context/AppContext'
 
 export default function Banner() {
-  return <section className="shell"><motion.div className="banner" {...reveal}>
-    <div><h2>Do You Own a Luxury Car?</h2><p>Put your car to work when you're not using it. List it on Wayfare and manage your rentals from your dashboard.</p>
-      <motion.button className="button white" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} type="button">List Your Car</motion.button>
+  const { listCars, isOwner } = useAppContext()
+  return <section className="overflow-hidden rounded-3xl bg-hero-dark text-white sm:grid sm:grid-cols-2">
+    <div className="px-7 py-10 sm:p-12">
+      <h2 className="editorial text-4xl">Put your car to work.</h2>
+      <p className="my-4 text-sm text-white/75">Set your own daily rate and manage availability from the Wayfare owner console.</p>
+      <button onClick={listCars} className="rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-ink">{isOwner ? 'Open Dashboard' : 'List Your Car'}</button>
     </div>
-    <motion.img src={assets.banner} alt="Silver luxury SUV" loading="lazy" {...reveal} initial={{ opacity: 0, x: 48 }} whileInView={{ opacity: 1, x: 0 }} />
-  </motion.div></section>
+    <img src="/banner.webp" alt="" loading="lazy" className="hidden h-full max-h-72 w-full object-cover grayscale sm:block" />
+  </section>
 }

@@ -21,14 +21,14 @@ export function AppProvider({ children }) {
   const [authReady, setAuthReady] = useState(!token)
   const [showLogin, setShowLogin] = useState(false)
   const [cars, setCars] = useState([])
+  const [filters, setFilters] = useState({})
   const [carsLoading, setCarsLoading] = useState(true)
   const [carsError, setCarsError] = useState('')
-  const [pickupDate, setPickupDate] = useState('')
-  const [returnDate, setReturnDate] = useState('')
 
   const fetchUser = useCallback(async () => {
     const { data } = await api.get('/api/user/data')
     setUser(data.user)
+    return data.user
   }, [])
 
   const fetchCars = useCallback(async () => {
@@ -36,6 +36,7 @@ export function AppProvider({ children }) {
     try {
       const { data } = await api.get('/api/user/cars')
       setCars(data.cars)
+      setFilters(data.filters)
       setCarsError('')
     } catch (error) {
       setCarsError(error.response?.data?.message || 'Cars are temporarily unavailable.')
@@ -55,9 +56,10 @@ export function AppProvider({ children }) {
   async function login(nextToken) {
     localStorage.setItem('token', nextToken)
     try {
-      await fetchUser()
+      const nextUser = await fetchUser()
       setToken(nextToken)
       setShowLogin(false)
+      return nextUser
     } catch (error) {
       localStorage.removeItem('token')
       throw error
@@ -71,6 +73,7 @@ export function AppProvider({ children }) {
       const { data } = await api.post('/api/owner/change-role')
       await fetchUser()
       toast.success(data.message)
+      navigate('/owner')
     } catch (error) {
       notifyError(error)
     }
@@ -99,10 +102,9 @@ export function AppProvider({ children }) {
   useEffect(() => { fetchCars() }, [fetchCars])
 
   return <AppContext.Provider value={{
-    api, navigate, currency: import.meta.env.VITE_CURRENCY || '$', token, user,
+    api, navigate, filters, currency: import.meta.env.VITE_CURRENCY || '$', token, user,
     isOwner: user?.role === 'owner', authReady, showLogin, setShowLogin, login, logout,
-    cars, carsLoading, carsError, fetchCars, fetchUser, listCars,
-    pickupDate, setPickupDate, returnDate, setReturnDate
+    cars, carsLoading, carsError, fetchCars, fetchUser, listCars
   }}>{children}</AppContext.Provider>
 }
 export const useAppContext = () => useContext(AppContext)

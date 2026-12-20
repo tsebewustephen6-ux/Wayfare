@@ -1,13 +1,23 @@
-import { motion } from 'motion/react'
-import { reveal } from './Title'
+import { useState } from 'react'
+import { LoaderCircle } from 'lucide-react'
+import toast from 'react-hot-toast'
+import { notifyError, useAppContext } from '../context/AppContext'
 
 export default function Newsletter() {
-  return <motion.section className="newsletter shell" {...reveal}>
-    <motion.h2 {...reveal}>Never Miss a Deal!</motion.h2>
-    <motion.p {...reveal} transition={{ duration: 0.5, delay: 0.1 }}>Subscribe for rental offers and updates.</motion.p>
-    <motion.form {...reveal} transition={{ duration: 0.5, delay: 0.2 }} onSubmit={event => event.preventDefault()}>
-      <input required type="email" aria-label="Email address" placeholder="Enter your email address" />
-      <button className="button">Subscribe</button>
-    </motion.form>
-  </motion.section>
+  const { api } = useAppContext()
+  const [busy, setBusy] = useState(false)
+  async function subscribe(event) {
+    event.preventDefault()
+    const form = event.currentTarget
+    setBusy(true)
+    try {
+      await api.post('/api/newsletter/subscribe', { email: new FormData(form).get('email').trim() })
+      form.reset()
+      toast.success('You’re subscribed.')
+    } catch (error) { notifyError(error) } finally { setBusy(false) }
+  }
+  return <section className="my-16 grid gap-5 border-y border-border py-8 sm:grid-cols-2 sm:items-center">
+    <div><h2 className="editorial text-2xl">New vehicles, in your inbox.</h2><p className="mt-1 text-sm text-ink-muted">Get updates when the fleet grows.</p></div>
+    <form onSubmit={subscribe} className="flex gap-2"><input aria-label="Email address" name="email" type="email" className="field" placeholder="Your email address" required /><button disabled={busy} className="primary gap-2">{busy && <LoaderCircle size={14} className="animate-spin" />}Subscribe</button></form>
+  </section>
 }

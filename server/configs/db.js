@@ -10,3 +10,8 @@ export function connectDB() {
     })
   return connection
 }
+
+export async function withDatabase(_req, _res, next) {
+  await connectDB()
+  next()
+}

@@ -3,32 +3,44 @@ import Booking from '../models/Booking.js'
 import User from '../models/User.js'
 import { uploadImage } from '../configs/imageKit.js'
 
-const cities = ['New York', 'Los Angeles', 'Houston', 'Chicago']
+import { car as carSchema, parse } from '../validation/schemas.js'
 
 export async function changeRoleToOwner(req, res) {
+  if (req.user.isDemo && req.user.role === 'user') {
+    return res.status(403).json({ success: false, message: 'Demo Renter stays a renter account. Use Demo Owner or create an account to list cars.' })
+  }
   await User.updateOne({ _id: req.user.id }, { role: 'owner' })
   res.json({ success: true, message: 'Now you can list cars.' })
 }
 
-export async function addCar(req, res) {
-  let data
+async function saveCar(req, res, existing) {
+  let input
   try {
-    data = JSON.parse(req.body?.carData)
+    input = JSON.parse(req.body?.carData)
   } catch {
     return res.status(400).json({ success: false, message: 'Invalid car details.' })
   }
-  const { brand, model, year, pricePerDay, category, transmission, fuel_type, seating_capacity, location, description } = data ?? {}
-  const labels = [brand, model, category, transmission, fuel_type]
-  if (labels.some(value => typeof value !== 'string' || !value.trim() || value.length > 100) ||
-      !cities.includes(location) || typeof description !== 'string' || !description.trim() || description.length > 3000 ||
-      !Number.isInteger(Number(year)) || Number(year) < 1886 || Number(year) > new Date().getFullYear() + 1 ||
-      !Number.isInteger(Number(seating_capacity)) || Number(seating_capacity) < 1 ||
-      !Number.isFinite(Number(pricePerDay)) || Number(pricePerDay) < 1) {
-    return res.status(400).json({ success: false, message: 'Complete all car details with valid values.' })
+  const { existingImages = [], ...data } = parse(carSchema, input)
+  const ownedImages = new Set([existing?.image, ...(existing?.images ?? [])])
+  const files = [...(req.files?.images ?? []), ...(req.files?.image ?? [])]
+  if (existingImages.some(url => !ownedImages.has(url)) || existingImages.length + files.length > 5 || !existingImages.length && !files.length) {
+    return res.status(400).json({ success: false, message: 'Select one to five vehicle photos.' })
   }
-  const image = await uploadImage(req.file, 1280)
-  await Car.create({ owner: req.user.id, brand, model, year, pricePerDay, category, transmission, fuel_type, seating_capacity, location, description, image })
-  res.status(201).json({ success: true, message: 'Car added.' })
+  const images = [...existingImages, ...await Promise.all(files.map(file => uploadImage(file, 1280)))]
+  const details = { ...data, image: images[0], images }
+  const car = existing
+    ? await Car.findOneAndUpdate({ _id: existing.id, owner: req.user.id }, details, { returnDocument: 'after', runValidators: true })
+    : await Car.create({ ...details, owner: req.user.id })
+  if (!car) return res.status(404).json({ success: false, message: 'Car not found.' })
+  res.status(existing ? 200 : 201).json({ success: true, car, message: existing ? 'Car updated.' : 'Car added.' })
+}
+
+export const addCar = (req, res) => saveCar(req, res)
+
+export async function editCar(req, res) {
+  const car = await Car.findOne({ _id: req.params.id, owner: req.user.id })
+  if (!car) return res.status(404).json({ success: false, message: 'Car not found.' })
+  return saveCar(req, res, car)
 }
 
 export async function getOwnerCars(req, res) {
@@ -38,32 +50,59 @@ export async function getOwnerCars(req, res) {
 
 export async function toggleCarAvailability(req, res) {
   const car = await Car.findOneAndUpdate({ _id: req.body?.carId ?? null, owner: req.user.id },
-    [{ $set: { isAvailable: { $not: ['$isAvailable'] } } }], { new: true })
+    [{ $set: { isAvailable: { $not: ['$isAvailable'] } } }], { returnDocument: 'after', updatePipeline: true })
   if (!car) return res.status(404).json({ success: false, message: 'Car not found.' })
   res.json({ success: true, message: 'Availability updated.' })
 }
 
 export async function deleteCar(req, res) {
-  const car = await Car.findOneAndUpdate({ _id: req.body?.carId ?? null, owner: req.user.id }, { owner: null, isAvailable: false })
-  if (!car) return res.status(404).json({ success: false, message: 'Car not found.' })
+  const existing = await Car.findOne({ _id: req.body?.carId ?? null, owner: req.user.id }).select('isDemo')
+  if (!existing) return res.status(404).json({ success: false, message: 'Car not found.' })
+  if (existing.isDemo) {
+    return res.status(403).json({ success: false, message: 'Demo fleet vehicles cannot be deleted. Add a new vehicle to test deletion.' })
+  }
+  await Car.updateOne({ _id: existing.id }, { owner: null, isAvailable: false })
   res.json({ success: true, message: 'Car removed.' })
 }
 
 export async function getDashboardData(req, res) {
-  const [totalCars, bookings] = await Promise.all([
-    Car.countDocuments({ owner: req.user.id }),
-    Booking.find({ owner: req.user.id }).populate('car').sort({ createdAt: -1 })
+  const owner = req.user.id
+  const [totalCars, availableCars, bookings] = await Promise.all([
+    Car.countDocuments({ owner }),
+    Car.countDocuments({ owner, isAvailable: true }),
+    Booking.find({ owner }).populate('car').populate('user', 'name email image').sort({ createdAt: -1 })
   ])
-  const confirmed = bookings.filter(booking => booking.status === 'confirmed')
-  const dashboardData = {
-    totalCars,
-    totalBookings: bookings.length,
-    pendingBookings: bookings.filter(booking => booking.status === 'pending').length,
-    completedBookings: confirmed.length,
-    recentBookings: bookings.slice(0, 3),
-    monthlyRevenue: confirmed.reduce((sum, booking) => sum + booking.price, 0)
+  const statuses = ['pending', 'confirmed', 'cancelled', 'completed']
+  const counts = Object.fromEntries(statuses.map(status => [status, 0]))
+  const now = new Date()
+  const monthKey = date => date.toISOString().slice(0, 7)
+  const revenueSeries = Array.from({ length: 6 }, (_, index) => ({
+    month: monthKey(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5 + index, 1))),
+    revenue: 0, bookings: 0
+  }))
+  const buckets = new Map(revenueSeries.map(item => [item.month, item]))
+  let totalRevenue = 0
+  for (const booking of bookings) {
+    counts[booking.status]++
+    const bucket = buckets.get(monthKey(booking.createdAt))
+    if (bucket) bucket.bookings++
+    if (booking.status === 'confirmed' || booking.status === 'completed') {
+      const cents = Math.round(booking.price * 100)
+      totalRevenue += cents
+      if (bucket) bucket.revenue += cents
+    }
   }
-  res.json({ success: true, dashboardData })
+  for (const bucket of revenueSeries) bucket.revenue /= 100
+  const monthlyRevenue = revenueSeries[5].revenue
+  const previousMonthRevenue = revenueSeries[4].revenue
+  const revenueDeltaPercent = previousMonthRevenue
+    ? Math.round((monthlyRevenue / previousMonthRevenue - 1) * 10000) / 100 : null
+  res.json({ success: true, dashboardData: {
+    totalCars, availableCars, totalBookings: bookings.length, pendingBookings: counts.pending,
+    confirmedBookings: counts.confirmed, cancelledBookings: counts.cancelled, completedBookings: counts.completed,
+    monthlyRevenue, previousMonthRevenue, revenueDeltaPercent, revenueSeries, totalRevenue: totalRevenue / 100,
+    statusBreakdown: statuses.map(status => ({ status, count: counts[status] })), recentBookings: bookings.slice(0, 8)
+  } })
 }
 
 export async function updateUserImage(req, res) {

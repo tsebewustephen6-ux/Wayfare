@@ -1,3 +1,4 @@
+import { connectDB } from '../configs/db.js'
 import jwt from 'jsonwebtoken'
 import User from '../models/User.js'
 
@@ -17,6 +18,7 @@ export async function protect(req, res, next) {
   } catch {
     return res.status(401).json({ success: false, message: 'Your session has expired. Please log in again.' })
   }
+  if (subject) await connectDB()
   req.user = subject && await User.findById(subject)
   if (!req.user) return res.status(401).json({ success: false, message: 'Please log in.' })
   next()

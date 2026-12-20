@@ -1,18 +1,19 @@
-import { motion } from 'motion/react'
 import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
 import { useAppContext } from '../context/AppContext'
 import CarCard from './CarCard'
-import Title, { reveal } from './Title'
-import Loader from './Loader'
+import { CarCardSkeleton } from './ui/Skeleton'
 
+export const marketplaceCategories = ['SUV', 'Sedan', 'Coupe', 'Convertible', 'Electric']
 export default function FeaturedSection() {
-  const { cars, carsLoading, carsError } = useAppContext()
-  return <section className="shell section featured">
-    <Title title="Featured Vehicles" subTitle="Explore our selection of premium vehicles for your next trip." />
-    {carsLoading ? <Loader /> : carsError ? <p className="empty">{carsError}</p> : cars.length ? <motion.div className="car-grid" {...reveal} initial={{ opacity: 0, y: 100 }} transition={{ duration: 1, delay: 0.5 }}>
-      {cars.slice(0, 6).map((car, index) => <motion.div key={car._id} {...reveal} initial={{ opacity: 0, scale: 0.95 }} whileInView={{ opacity: 1, scale: 1 }} transition={{ duration: 0.4, ease: 'easeOut', delay: index * 0.08 }}><CarCard car={car} /></motion.div>)}
-    </motion.div> : <p className="empty">No cars are currently listed.</p>}
-    <motion.div className="center" {...reveal} transition={{ duration: 0.4, delay: 0.6 }}><Link to="/cars" className="button outline">Explore All Cars <ArrowRight size={18} /></Link></motion.div>
+  const { cars, carsLoading, carsError, fetchCars } = useAppContext()
+  return <section className="mb-14 mt-7">
+    <nav aria-label="Fleet categories" className="mb-5 flex gap-2 overflow-auto">
+      <Link to="/cars" className="pill shrink-0 bg-ink text-white">All Fleet</Link>
+      {marketplaceCategories.map(category => <Link className="pill shrink-0" key={category} to={'/cars?category=' + category}>{category}</Link>)}
+    </nav>
+    {carsError ? <p role="alert" className="panel p-5">{carsError} <button className="underline" onClick={fetchCars}>Retry</button></p> : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {carsLoading ? Array.from({ length: 6 }, (_, i) => <CarCardSkeleton key={i} />) : cars.slice(0, 6).map(car => <CarCard key={car._id} car={car} />)}
+      {!carsLoading && !cars.length && <p>No vehicles are currently listed.</p>}
+    </div>}
   </section>
 }

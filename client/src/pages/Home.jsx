@@ -5,5 +5,5 @@ import Testimonial from '../components/Testimonial'
 import Newsletter from '../components/Newsletter'
 
 export default function Home() {
-  return <><Hero /><FeaturedSection /><Banner /><Testimonial /><Newsletter /></>
+  return <main className="shell pt-7"><Hero /><FeaturedSection /><Banner /><Testimonial /><Newsletter /></main>
 }

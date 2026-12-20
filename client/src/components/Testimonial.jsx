@@ -1,17 +1,21 @@
-import { motion } from 'motion/react'
-import { Star } from 'lucide-react'
-import { assets, testimonials } from '../assets/assets'
-import Title, { reveal } from './Title'
+import { useEffect, useState } from 'react'
+import { useAppContext } from '../context/AppContext'
 
 export default function Testimonial() {
-  return <section className="shell section">
-    <Title title="What Our Customers Say" subTitle="Hear from travelers who have booked with Wayfare." />
-    <div className="testimonial-grid">{testimonials.map(([name, location, quote], index) =>
-      <motion.figure key={name} className="testimonial" {...reveal} transition={{ ...reveal.transition, delay: index * 0.12 }}>
-        <figcaption><span className="portrait" style={{ backgroundImage: 'url(' + assets.portraits + ')', backgroundPosition: (index * 50) + '% center' }} aria-hidden="true" />
-        <div><strong>{name}</strong><p>{location}</p></div></figcaption>
-        <div className="stars" aria-label="5 out of 5 stars">{Array.from({ length: 5 }, (_, i) => <Star key={i} size={15} fill="currentColor" />)}</div>
-        <blockquote>“{quote}”</blockquote>
-      </motion.figure>)}</div>
+  const { api } = useAppContext()
+  const [reviews, setReviews] = useState([])
+  useEffect(() => {
+    const controller = new AbortController()
+    api.get('/api/reviews/featured', { signal: controller.signal }).then(({ data }) => setReviews(data.reviews)).catch(() => {})
+    return () => controller.abort()
+  }, [api])
+  if (!reviews.length) return null
+  return <section className="mt-16">
+    <h2 className="editorial mb-5 text-3xl">From Wayfare renters</h2>
+    <div className="grid gap-4 md:grid-cols-3">{reviews.map(review => <figure className="panel p-5" key={review._id}>
+      <div className="text-amber-star" aria-label={review.rating + ' out of 5 stars'}>{'★'.repeat(review.rating)}</div>
+      <blockquote className="my-3 text-sm">“{review.comment}”</blockquote>
+      <figcaption className="text-xs text-ink-muted"><strong className="text-ink">{review.user?.name}</strong>{review.car && ' · ' + review.car.brand + ' ' + review.car.model}</figcaption>
+    </figure>)}</div>
   </section>
 }

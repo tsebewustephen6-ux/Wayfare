@@ -1,2 +1,5 @@
 .npm-cache/
 .npm-verified-cache/
+.env
+node_modules/
+dist/

@@ -1,0 +1,5 @@
+export const CITIES = ['New York', 'Los Angeles', 'Miami', 'Chicago', 'San Francisco', 'Houston']
+export const CATEGORIES = ['Sedan', 'SUV', 'Coupe', 'Convertible', 'Van', 'Electric']
+export const TRANSMISSIONS = ['Automatic', 'Manual']
+export const FUEL_TYPES = ['Gas', 'Diesel', 'Hybrid', 'Electric']
+export const CAR_FEATURES = ['360° Camera', 'Apple CarPlay', 'Adaptive Cruise', 'Heated Seats', 'Panoramic Roof', 'Autopilot', 'Premium Audio', 'GPS Navigation', 'Bluetooth', 'AWD', 'Keyless Entry', 'Ventilated Seats']

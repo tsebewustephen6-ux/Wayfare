@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { useAppContext } from './context/AppContext'
@@ -10,10 +10,13 @@ import Cars from './pages/Cars'
 import CarDetails from './pages/CarDetails'
 import MyBookings from './pages/MyBookings'
 import Layout from './pages/owner/Layout'
-import Dashboard from './pages/owner/Dashboard'
+import { DashboardSkeleton } from './components/ui/Skeleton'
 import AddCar from './pages/owner/AddCar'
+import EditCar from './pages/owner/EditCar'
 import ManageCars from './pages/owner/ManageCars'
 import ManageBookings from './pages/owner/ManageBookings'
+
+const Dashboard = lazy(() => import('./pages/owner/Dashboard'))
 
 export default function App() {
   const { pathname } = useLocation()
@@ -30,8 +33,9 @@ export default function App() {
       <Route path="/car-details/:id" element={<CarDetails />} />
       <Route path="/my-bookings" element={<MyBookings />} />
       <Route path="/owner" element={<Layout />}>
-        <Route index element={<Dashboard />} />
-        <Route path="add-car" element={<AddCar />} />
+        <Route index element={<Suspense fallback={<DashboardSkeleton />}><Dashboard /></Suspense>} />
+        <Route path='add-car' element={<AddCar />} />
+        <Route path='edit-car/:id' element={<EditCar />} />
         <Route path="manage-cars" element={<ManageCars />} />
         <Route path="manage-bookings" element={<ManageBookings />} />
       </Route>

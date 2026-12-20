@@ -16,6 +16,12 @@ test('Express health, missing configuration, and unknown route responses', async
     assert.equal(cars.status, 503)
     assert.match((await cars.json()).message, /MONGODB_URI/)
     assert.equal((await fetch(base + '/absent')).status, 404)
+    assert.equal((await fetch(base + '/api/absent')).status, 404)
+    assert.equal((await fetch(base + '/api/bookings/user')).status, 401)
+    const invalid = await fetch(base + '/api/user/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'invalid' })
+    })
+    assert.equal(invalid.status, 400)
   } finally {
     await new Promise(resolve => server.close(resolve))
   }
@@ -28,4 +34,15 @@ test('bcrypt hashing and JWT subject round-trip', async () => {
   const secret = 'local-test-only-secret-not-used-by-the-app'
   const token = jwt.sign({ sub: 'test-subject' }, secret, { expiresIn: '1m' })
   assert.equal(jwt.verify(token, secret, { algorithms: ['HS256'] }).sub, 'test-subject')
+})
+
+
+test('booking and newsletter schemas reject malformed payloads', async () => {
+  const { booking, newsletter } = await import('../validation/schemas.js')
+  const input = { car: '507f1f77bcf86cd799439011', pickupDate: '2030-06-15', returnDate: '2030-06-18' }
+  assert.equal(booking.parse(input).paymentMethod, 'pay_at_pickup')
+  assert.equal(booking.safeParse({ ...input, paymentMethod: 'cash' }).success, false)
+  assert.equal(booking.safeParse({ ...input, price: 1 }).success, false)
+  assert.equal(newsletter.parse({ email: 'SEED@example.com' }).email, 'seed@example.com')
+  assert.equal(newsletter.safeParse({ email: 'invalid' }).success, false)
 })

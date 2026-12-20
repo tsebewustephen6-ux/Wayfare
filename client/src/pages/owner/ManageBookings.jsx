@@ -1,45 +1,39 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { notifyError, useAppContext } from '../../context/AppContext'
-import Title from '../../components/owner/Title'
-import Loader from '../../components/Loader'
-import { Status, formatDay } from '../MyBookings'
+import { TableSkeleton } from '../../components/ui/Skeleton'
+import ConfirmModal from '../../components/ui/ConfirmModal'
+import BookingTable from '../../components/owner/BookingTable'
 import { useOwnerData } from './useOwnerData'
+
+const tabs = ['all', 'pending', 'confirmed', 'cancelled']
 
 export default function ManageBookings() {
   const { currency, api } = useAppContext()
   const { value: bookings, error, refresh } = useOwnerData('/api/bookings/owner', 'bookings')
+  const [params, setParams] = useSearchParams()
   const [busy, setBusy] = useState(false)
-
-  async function changeStatus(bookingId, status) {
-    if (status === 'pending') return
+  const [cancel, setCancel] = useState(null)
+  const filter = tabs.includes(params.get('status')) ? params.get('status') : 'all'
+  async function update(booking, status) {
     setBusy(true)
     try {
-      const { data } = await api.post('/api/bookings/change-status', { bookingId, status })
-      toast.success(data.message)
+      await api.post('/api/bookings/change-status', { bookingId: booking._id, status })
+      toast.success(status === 'confirmed' ? 'Booking confirmed.' : 'Booking cancelled.')
+      setCancel(null)
       await refresh()
-    } catch (error) {
-      notifyError(error)
-    } finally {
-      setBusy(false)
-    }
+    } catch (error) { notifyError(error) } finally { setBusy(false) }
   }
-
   return <>
-    <Title title="Manage Bookings" subTitle="Review, confirm or cancel your car reservations." />
-    {error ? <p role="alert">{error}</p> : !bookings ? <Loader /> : <div className="table-wrap">
-      <table><thead><tr><th>Car</th><th>Date Range</th><th>Total</th><th>Payment</th><th>Status</th></tr></thead>
-        <tbody>{bookings.map(booking => <tr key={booking._id}>
-          <td>{booking.car ? <div className="table-car"><img src={booking.car.image} alt="" /><strong>{booking.car.brand} {booking.car.model}</strong></div> : 'Car unavailable'}</td>
-          <td>{formatDay(booking.pickupDate)} – {formatDay(booking.returnDate)}</td>
-          <td>{currency}{booking.price}</td><td>Offline</td>
-          <td>{booking.status === 'pending' ?
-            <select aria-label="Change booking status" value={booking.status} disabled={busy} onChange={event => changeStatus(booking._id, event.target.value)}>
-              <option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option>
-            </select> : <Status status={booking.status} />}</td>
-        </tr>)}
-        {!bookings.length && <tr><td colSpan="5">You have no bookings yet.</td></tr>}</tbody>
-      </table>
-    </div>}
+    <h1 className="mb-5 text-2xl font-extrabold">Manage Bookings</h1>
+    {error ? <p role="alert">{error} <button className="underline" onClick={() => refresh()}>Retry</button></p> : !bookings ? <TableSkeleton /> : <section className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-white">
+      <div className="flex flex-wrap gap-2 p-4" aria-label="Filter by status">{tabs.map(status => <button key={status} className={'pill capitalize ' + (status === filter ? 'bg-ink text-white' : '')} aria-pressed={status === filter} onClick={() => setParams(status === 'all' ? {} : { status })}>{status} <span className="numbers ml-1.5">{status === 'all' ? bookings.length : bookings.filter(item => item.status === status).length}</span></button>)}</div>
+      <BookingTable bookings={bookings.filter(booking => filter === 'all' || booking.status === filter)} currency={currency} actions={booking => booking.status === 'pending' ? <div className="flex gap-1.5">
+        {(booking.paymentMethod !== 'stripe' || booking.paymentStatus === 'paid') && <button type="button" className="pill" disabled={busy} onClick={() => update(booking, 'confirmed')}>Confirm</button>}
+        <button type="button" className="pill text-danger" disabled={busy} onClick={() => setCancel(booking)}>Cancel</button>
+      </div> : null} />
+    </section>}
+    {cancel && <ConfirmModal title="Cancel this reservation?" description={cancel.paymentStatus === 'paid' ? 'The dates will be released and the online payment refunded.' : 'The dates will be available for a new reservation.'} confirmLabel="Cancel Booking" variant="danger" busy={busy} onClose={() => setCancel(null)} onConfirm={() => update(cancel, 'cancelled')} />}
   </>
 }

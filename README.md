@@ -1,44 +1,67 @@
 # Wayfare Car Rental
 
-A React/Vite and Express/MongoDB application with customer booking and an owner dashboard. Vehicle listings and bookings come from MongoDB. The homepage vehicle artwork and testimonial portraits are original generated illustrations. The logo is an original SVG and interface icons use Lucide (ISC).
+Wayfare pairs an exact-vehicle rental marketplace with a fleet operations console. Renters can check a specific car’s availability, see the full price before booking, choose how to pay, and review verified trips. Owners can publish vehicles, edit photos and features, manage reservations, and track real booking and revenue figures.
 
-## Local setup
+## Try the demo
 
-Use Node.js 22.12+ and npm. Open two terminals from the workspace root.
+Run the seed command below to enable the demo accounts and populate eight vehicles across six cities. Both accounts use **WayfareDemo2026!**.
 
-```powershell
-cd server
-npm ci
-Copy-Item .env.example .env
-npm run server
-```
+| Role | Email | Explore |
+| --- | --- | --- |
+| Renter | customer@wayfare.demo | Find a vehicle, reserve it, and manage your trips |
+| Owner | owner@wayfare.demo | Review fleet analytics, manage listings, and respond to requests |
 
-Set the server environment variables before starting the API:
+The sign-in dialog can open either role in one click. Set VITE_ENABLE_DEMO_LOGIN=false on any deployment where quick access should be hidden. Seed demo data only in a database intended for public demo access.
 
-| Variable | Value |
+## Engineering decisions
+
+| Area | Implementation |
 | --- | --- |
-| `PORT` | Local API port, default 3000. |
-| `MONGODB_URI` | In Atlas, create a cluster and database user, configure Network Access, then copy the Drivers connection string. Fill in the database user's password and URL-encode any reserved characters. The server selects the `car-rental` database. |
-| `JWT_SECRET` | Generate your own secret of at least 32 characters, for example with `node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"`. |
-| `IMAGEKIT_PUBLIC_KEY`, `IMAGEKIT_PRIVATE_KEY` | Copy the keys from the ImageKit dashboard's Developer Options. |
-| `IMAGEKIT_URL_ENDPOINT` | Copy the URL endpoint from your ImageKit dashboard. |
+| Availability | MongoDB transactions increment the car’s bookingRevision before checking overlapping bookings and inserting a reservation. Concurrent writes for the same car serialize, cancelled bookings release dates, and owners cannot reserve their own cars. |
+| Pricing | The server calculates UTC rental days, the base price, and a 10% service fee using integer cents. It stores all amounts on the reservation. |
+| Payments | Stripe Checkout and refunds activate through environment variables. Signed webhooks run before JSON parsing. Status guards and transactions keep repeated events from counting a trip twice. Stripe idempotency keys protect refund retries. Pay at Pickup is available without Stripe. |
+| Uploads | ImageKit stores optimized images. The API checks PNG, JPEG, and WebP magic bytes and applies file size and gallery limits. |
+| Fleet discovery | Search, date range, filters, sort, and pagination live in the URL. Shared links and refreshes restore the same API request. |
+| Analytics | The owner dashboard aggregates current and previous calendar months, six months of booking and revenue trends, and booking status counts from MongoDB records. |
+
+The frontend uses React, Vite, Tailwind CSS, DayPicker, and Recharts. The API uses Express 5, Mongoose, Zod, bcrypt, and JWT. Request validation, role checks, rate limits, and restricted CORS protect the API boundary.
+
+## Run locally
+
+Use Node.js 22 or later and a MongoDB replica set. Atlas supplies a replica set for transactions. Copy the environment examples and configure MongoDB, JWT, and any optional integrations using the [credentials and setup guide](docs/blueprint/04-credentials-and-setup.md).
 
 ```powershell
-cd client
-npm ci
-Copy-Item .env.example .env
-npm run dev
+Copy-Item server/.env.example server/.env
+Copy-Item client/.env.example client/.env
+npm --prefix server ci
+npm --prefix client ci
+npm --prefix server run seed
+npm --prefix server run server
 ```
 
-Set `VITE_CURRENCY=$` and `VITE_BASE_URL=http://localhost:3000` in `client/.env`. Use the Vite URL printed in the terminal. Register, select **List Cars** to become an owner, then open **Dashboard → Add Car** to create the first listing. Use a second account to book the listing and return to the owner account to confirm or cancel it.
+In a second terminal, run the marketplace at http://localhost:5173.
 
-## Checks
+```powershell
+npm --prefix client run dev
+```
 
-Run `npm test` in `server` for the local tests and `npm run build` in `client` for the production bundle. Availability treats the return date as exclusive and checks every existing booking regardless of status, following the tutorial. The dashboard follows the tutorial's confirmed-booking sum under Monthly Revenue.
+ImageKit credentials enable owner photo and avatar uploads. Stripe’s test secret and webhook signing secret enable online payments and refunds. The API remains usable for Pay at Pickup without those Stripe values.
 
-## Vercel
+## Verify
 
-1. Import the repository into Vercel with `server` as the root directory. Add the MongoDB, JWT and ImageKit variables listed above and deploy the API.
-2. Make sure the Atlas network configuration allows the deployed backend to connect. Visit the API root for the Express response, then request `/api/user/cars` to verify the database connection.
-3. Import the same repository in a second Vercel project with `client` as the root and the Vite preset. Add `VITE_CURRENCY` and set `VITE_BASE_URL` to the deployed API origin. Deploy the frontend.
-4. Verify a direct visit to `/cars` and run the customer and owner workflow with configured accounts.
+```powershell
+npm --prefix server test
+npm --prefix client run build
+```
+
+GitHub Actions runs these checks on pushes and pull requests targeting main.
+
+## Deploy to Vercel and Render
+
+1. Create a Render Node web service with root directory server. Use npm ci for the build and npm start for the start command. Set NODE_ENV=production, MongoDB, JWT, and the integration environment variables there.
+2. Import the repository into Vercel and choose client as the root directory and Vite as the preset. Set VITE_BASE_URL to the HTTPS API origin. The included rewrite handles nested client routes.
+3. Set CLIENT_URL on the API to the deployed marketplace origin and redeploy. If multiple origins are required, use a comma-separated list with the primary checkout return origin first.
+4. For Stripe, register the API’s /api/payments/webhook endpoint for checkout.session.completed and checkout.session.expired. Set STRIPE_WEBHOOK_SECRET to that endpoint’s signing secret.
+5. For a public portfolio demo, run the seed against its dedicated database and enable demo access on the client. Keep personal and production data in separate deployments.
+
+The API also includes a Vercel configuration in server/vercel.json. Deploy the server as its own project and use its HTTPS origin for VITE_BASE_URL.

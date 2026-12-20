@@ -1,4 +1,4 @@
-import ImageKit from 'imagekit'
+import ImageKit, { toFile } from '@imagekit/nodejs'
 
 export async function uploadImage(file, width) {
   if (!file) throw Object.assign(new Error('Select a JPEG, PNG, or WebP image.'), { status: 400 })
@@ -13,9 +13,12 @@ export async function uploadImage(file, width) {
     throw Object.assign(new Error('Set the three ImageKit environment variables to enable uploads.'), { status: 503 })
   }
   try {
-    const imagekit = new ImageKit({ publicKey, privateKey, urlEndpoint })
-    const { filePath } = await imagekit.upload({ file: bytes, fileName: file.originalname, folder: '/car-rental' })
-    return imagekit.url({ path: filePath, transformation: [{ quality: 'auto', format: 'webp', width }] })
+    const imagekit = new ImageKit({ privateKey })
+    const upload = await toFile(bytes, file.originalname)
+    const { filePath } = await imagekit.files.upload({ file: upload, fileName: file.originalname, folder: '/car-rental' })
+    const url = new URL(urlEndpoint.replace(/\/$/, '') + filePath)
+    url.searchParams.set('tr', 'w-' + width + ',q-auto,f-webp')
+    return url.href
   } catch {
     throw Object.assign(new Error('ImageKit upload failed. Check the account configuration and try again.'), { status: 502 })
   }

@@ -1,35 +1,29 @@
-import { useState } from 'react'
-import { motion } from 'motion/react'
-import { Search, MapPin } from 'lucide-react'
-import { assets, cityList } from '../assets/assets'
 import { useAppContext } from '../context/AppContext'
-import DateFields from './DateFields'
+import { addDays, format, parseISO } from 'date-fns'
+import { useState } from 'react'
 
 export default function Hero() {
-  const [pickupLocation, setPickupLocation] = useState('')
-  const { navigate, setPickupDate, setReturnDate } = useAppContext()
-  const entrance = (delay, y) => ({ initial: { opacity: 0, y }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.8, delay } })
-  return <motion.section className="hero" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8 }}>
-    <div className="shell hero-inner">
-      <motion.h1 {...entrance(0.2, 50)}>Luxury Cars on Rent</motion.h1>
-      <motion.form className="search-form" {...entrance(0.35, 50)} initial={{ opacity: 0, y: 50, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} onSubmit={event => {
-        event.preventDefault()
-        const dates = new FormData(event.currentTarget)
-        const pickupDate = dates.get('pickupDate')
-        const returnDate = dates.get('returnDate')
-        setPickupDate(pickupDate)
-        setReturnDate(returnDate)
-        navigate('/cars?' + new URLSearchParams({ pickupLocation, pickupDate, returnDate }))
-      }}>
-        <label className="location-field"><span><MapPin size={16} /> Pickup Location</span>
-          <select required aria-label="Pickup Location" value={pickupLocation} onChange={event => setPickupLocation(event.target.value)}>
-            <option value="">Select a location</option>{cityList.map(city => <option key={city}>{city}</option>)}
-          </select>
-        </label>
-        <DateFields />
-        <motion.button className="button" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}><Search size={18} />Search</motion.button>
-      </motion.form>
-      <motion.img className="hero-car" src={assets.hero} alt="Blue luxury sedan" {...entrance(0.5, 100)} fetchPriority="high" />
+  const { navigate, filters } = useAppContext()
+  const [pickup, setPickup] = useState('')
+  function submit(event) {
+    event.preventDefault()
+    const params = new URLSearchParams([...new FormData(event.currentTarget)].filter(([, value]) => value))
+    navigate('/cars?' + params)
+  }
+  const today = format(new Date(), 'yyyy-MM-dd')
+  return <section className="relative overflow-hidden rounded-3xl bg-hero-dark px-6 pb-7 pt-9 text-white sm:px-9 sm:pt-11">
+    <div className="pointer-events-none absolute inset-0 bg-[url('/banner.webp')] bg-cover bg-center grayscale md:left-[32%]" />
+    <div className="pointer-events-none absolute inset-0 bg-linear-to-r from-hero-dark via-hero-dark/75 to-hero-dark/10" />
+    <div className="relative">
+      <h1 className="editorial max-w-md text-4xl leading-[1.04] tracking-tight sm:text-6xl">Drive the exact car you reserve.</h1>
+      <p className="my-4 text-sm text-white/80">Curated luxury vehicles, delivered seamlessly.</p>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-white/75">{['Exact Model Guaranteed', 'Instant Availability', 'Transparent Pricing'].map(label => <li key={label}>✓ {label}</li>)}</ul>
+      <form onSubmit={submit} className="mt-7 grid items-end gap-3 rounded-xl bg-white p-3 text-ink sm:grid-cols-[1fr_1fr_1fr_auto]">
+        <label className="grid gap-1 text-xs text-ink-muted">Location<select name="location" className="field text-ink"><option value="">All locations</option>{filters.locations?.map(city => <option key={city}>{city}</option>)}</select></label>
+        <label className="grid gap-1 text-xs text-ink-muted">Pickup Date<input type="date" name="pickupDate" value={pickup} onChange={event => setPickup(event.target.value)} className="field numbers text-ink" min={today} required /></label>
+        <label className="grid gap-1 text-xs text-ink-muted">Return Date<input type="date" name="returnDate" className="field numbers text-ink" min={pickup ? format(addDays(parseISO(pickup), 1), 'yyyy-MM-dd') : today} required /></label>
+        <button className="primary rounded-full">Search Fleet</button>
+      </form>
     </div>
-  </motion.section>
+  </section>
 }
