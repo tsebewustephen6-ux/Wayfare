@@ -5,7 +5,10 @@ import { useAppContext } from '../context/AppContext'
 import { Modal } from './ui/Modal'
 
 export function Brand() {
-  return <Link to='/' className='editorial text-2xl tracking-tight'>Wayfare.</Link>
+  return <Link to='/' className='inline-flex items-center gap-2.5'>
+    <img src='/logo.svg' alt='' className='size-7 rounded-lg' />
+    <span className='editorial text-2xl tracking-tight'>Wayfare<span className='text-amber-star'>.</span></span>
+  </Link>
 }
 
 export default function Navbar() {

@@ -29,7 +29,10 @@ export default function Sidebar({ collapsed, onNavigate }) {
     } catch (error) { notifyError(error) } finally { setBusy(false) }
   }
   return <div className="p-3">
-    <Link to="/owner" onClick={onNavigate} aria-label="Wayfare owner dashboard" className="block px-1 py-3 text-xl font-extrabold tracking-tight">{collapsed ? 'W.' : 'Wayfare.'}</Link>
+    <Link to="/owner" onClick={onNavigate} aria-label="Wayfare owner dashboard" className={'flex items-center gap-2.5 px-1 py-3' + (collapsed ? ' justify-center' : '')}>
+      <img src="/logo.svg" alt="" className="size-7 shrink-0 rounded-lg" />
+      {!collapsed && <span className="editorial text-xl tracking-tight">Wayfare<span className="text-amber-star">.</span></span>}
+    </Link>
     <div className="my-3 flex items-center gap-2 border-b border-[#E5E7EB] pb-3">
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={upload} />
       <button type="button" onClick={() => input.current.click()} disabled={busy} title="Update profile image" aria-label={busy ? 'Uploading profile image' : 'Update profile image'} className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-surface-subtle disabled:animate-pulse">
