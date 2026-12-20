@@ -2,6 +2,14 @@
 
 Wayfare pairs an exact-vehicle rental marketplace with a fleet operations console. Renters can check a specific car’s availability, see the full price before booking, choose how to pay, and review verified trips. Owners can publish vehicles, edit photos and features, manage reservations, and track real booking and revenue figures.
 
+## Live Deployment
+
+- **Live App:** https://wayfare-dusky-six.vercel.app
+- **API Base URL:** https://wayfare-api-smoky.vercel.app
+- **API Health Check:** https://wayfare-api-smoky.vercel.app/api/health
+
+Both the React/Vite frontend (`client`) and Express/MongoDB API (`server`) are deployed as separate Vercel projects connected to MongoDB Atlas and ImageKit.
+
 ## Try the demo
 
 Run the seed command below to enable the demo accounts and populate eight vehicles across six cities. Both accounts use **WayfareDemo2026!**.
